@@ -12,6 +12,8 @@ Release documentation et correction du formulaire de connexion.
 - Captures d'écran pour la création du token Proxmox.
 - Alerte GitHub native pour rappeler de copier immédiatement le secret du token.
 - États de chargement pendant connexion, actualisation et application.
+- Protection contre la perte de modifications locales non appliquées.
+- Message dédié quand Proxmox retourne 0 ressource, avec aide ACL token.
 
 ### Corrige
 

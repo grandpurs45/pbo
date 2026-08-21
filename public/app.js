@@ -169,6 +169,15 @@ function resetLocalChanges() {
   showToast('Modifications locales annulées.');
 }
 
+function confirmDiscardLocalChanges(actionLabel) {
+  const changes = currentChanges();
+  if (changes.length === 0) {
+    return true;
+  }
+
+  return confirm(`${changes.length} modification(s) locale(s) non appliquée(s) seront perdues. ${actionLabel} ?`);
+}
+
 function displayOrder(order) {
   return order ?? 'Non défini';
 }
@@ -274,11 +283,39 @@ function renderResources() {
     `;
   }).join('');
 
-  $('#empty-state').hidden = resources.length > 0;
+  renderEmptyState(resources.length);
   $('#resource-count').textContent = `${resources.length} ressource${resources.length > 1 ? 's' : ''}`;
   bindOnbootToggles();
   bindDrag();
   renderPreview();
+}
+
+function renderEmptyState(visibleCount) {
+  const emptyState = $('#empty-state');
+  emptyState.hidden = visibleCount > 0;
+
+  if (visibleCount > 0) {
+    emptyState.innerHTML = '';
+    return;
+  }
+
+  if (state.resources.length === 0) {
+    emptyState.innerHTML = `
+      <strong>Aucune ressource retournée par Proxmox.</strong>
+      <p>Si la connexion fonctionne, vérifiez les permissions du token Proxmox.</p>
+      <ul>
+        <li>ACL utilisateur : <code>pbo@pve</code></li>
+        <li>ACL token : <code>pbo@pve!pbo</code></li>
+      </ul>
+      <p>Voir <code>docs/PROXMOX-API-TOKEN.md</code>.</p>
+    `;
+    return;
+  }
+
+  emptyState.innerHTML = `
+    <strong>Aucune ressource ne correspond aux filtres.</strong>
+    <p>Modifiez la recherche, le type, le node ou le filtre de démarrage automatique.</p>
+  `;
 }
 
 function renderPreview() {
@@ -421,6 +458,10 @@ $('#connect-form').addEventListener('submit', async (event) => {
 });
 
 $('#logout-btn').addEventListener('click', async () => {
+  if (!confirmDiscardLocalChanges('Se déconnecter')) {
+    return;
+  }
+
   try {
     setBusy('logout');
     await api('/api/logout', { method: 'POST', body: '{}' });
@@ -438,6 +479,10 @@ $('#logout-btn').addEventListener('click', async () => {
 });
 
 $('#reload-btn').addEventListener('click', async () => {
+  if (!confirmDiscardLocalChanges('Actualiser depuis Proxmox')) {
+    return;
+  }
+
   try {
     setBusy('reload');
     await loadResources();
@@ -480,6 +525,15 @@ $('#apply-btn').addEventListener('click', async () => {
 
 ['search', 'type-filter', 'node-filter', 'onboot-filter'].forEach((id) => {
   $(`#${id}`).addEventListener('input', renderResources);
+});
+
+window.addEventListener('beforeunload', (event) => {
+  if (currentChanges().length === 0) {
+    return;
+  }
+
+  event.preventDefault();
+  event.returnValue = '';
 });
 
 loadVersion();

@@ -14,6 +14,8 @@ Objectif : fournir une interface stable et légère pour gérer l'ordre de déma
 - Captures d'écran pour la création du token Proxmox.
 - Alerte de documentation pour le secret du token Proxmox.
 - États de chargement pendant connexion, actualisation et application.
+- Protection contre la perte de modifications locales non appliquées.
+- Message dédié quand Proxmox retourne 0 ressource, avec aide ACL token.
 - Support VM QEMU.
 - Support conteneurs LXC.
 - Découverte automatique des ressources.

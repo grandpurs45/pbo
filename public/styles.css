@@ -423,9 +423,28 @@ button:disabled {
   text-align: center;
 }
 
-.empty {
+.empty,
+.empty-state {
   color: var(--muted);
   margin: 0;
+}
+
+.empty-state {
+  display: grid;
+  gap: 8px;
+}
+
+.empty-state p,
+.empty-state ul {
+  margin: 0;
+}
+
+.empty-state ul {
+  padding-left: 18px;
+}
+
+.empty-state strong {
+  color: var(--text);
 }
 
 .toast {

@@ -36,6 +36,8 @@ Cette première base couvre le MVP V1 : connexion à Proxmox, découverte automa
 - Annulation des modifications locales avant application.
 - Confirmation avant annulation des modifications locales.
 - États de chargement pendant connexion, actualisation et application.
+- Protection contre la perte de modifications locales non appliquées.
+- Message dédié quand Proxmox retourne 0 ressource, avec aide ACL token.
 - Recherche par nom, VMID, type ou node.
 - Filtres par type, node et démarrage automatique.
 - Mode lecture seule.
