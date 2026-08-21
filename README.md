@@ -1,6 +1,6 @@
 # PBO - Proxmox Boot Orchestrator
 
-Version actuelle : `0.1.3`
+Version actuelle : `0.1.4`
 
 PBO est une interface web légère pour visualiser et modifier l'ordre de démarrage des VM QEMU et conteneurs LXC d'un cluster Proxmox VE.
 

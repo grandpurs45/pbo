@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.4 - 2026-08-21
+
+Release de stabilisation UX et documentation Proxmox.
+
+### Ajoute
+
+- Recommandation d'un utilisateur Proxmox dédié pour porter le token PBO.
+- Clarification des ACL à appliquer à l'utilisateur dédié et au token Proxmox.
+- Procédure chronologique de création du token et des ACL.
+- Captures d'écran pour la création du token Proxmox.
+- Alerte GitHub native pour rappeler de copier immédiatement le secret du token.
+- États de chargement pendant connexion, actualisation et application.
+- Protection contre la perte de modifications locales non appliquées.
+- Message dédié quand Proxmox retourne 0 ressource, avec aide ACL token.
+
 ## 0.1.3 - 2026-07-02
 
 Release documentation et correction du formulaire de connexion.
@@ -7,13 +22,6 @@ Release documentation et correction du formulaire de connexion.
 ### Ajoute
 
 - Documentation de création d'un API Token Proxmox recommandé pour PBO.
-- Recommandation d'un utilisateur Proxmox dédié pour porter le token PBO.
-- Clarification des ACL à appliquer à l'utilisateur dédié et au token Proxmox.
-- Captures d'écran pour la création du token Proxmox.
-- Alerte GitHub native pour rappeler de copier immédiatement le secret du token.
-- États de chargement pendant connexion, actualisation et application.
-- Protection contre la perte de modifications locales non appliquées.
-- Message dédié quand Proxmox retourne 0 ressource, avec aide ACL token.
 
 ### Corrige
 

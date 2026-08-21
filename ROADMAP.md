@@ -1,8 +1,8 @@
 # Roadmap PBO
 
-## V1 - MVP - 0.1.0
+## V1 - MVP
 
-Statut : premiere release MVP publiee.
+Statut : MVP en stabilisation. Version actuelle : `0.1.4`.
 
 Objectif : fournir une interface stable et légère pour gérer l'ordre de démarrage natif Proxmox.
 
