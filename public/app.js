@@ -6,6 +6,7 @@ const state = {
   onboot: {},
   initialOrder: [],
   initialOnboot: {},
+  startupDelays: {},
   draggedId: null,
   busy: null,
 };
@@ -61,6 +62,12 @@ function syncActionButtons(changes = currentChanges()) {
   $('#logout-btn').textContent = busy === 'logout' ? busyLabels.logout : 'Déconnexion';
   $('#reset-btn').disabled = busy !== null || changes.length === 0;
   $('#apply-btn').disabled = busy !== null || changes.length === 0 || state.readOnly;
+  $$('[data-startup-delay-id]').forEach((input) => {
+    input.disabled = busy !== null || state.readOnly;
+  });
+  $$('[data-onboot-id]').forEach((input) => {
+    input.disabled = busy !== null || state.readOnly;
+  });
 
   $('#busy-badge').hidden = busy === null;
   $('#busy-badge').textContent = busy !== null ? busyLabels[busy] : '';
@@ -103,7 +110,12 @@ function filteredResources() {
   const node = $('#node-filter').value;
   const onboot = $('#onboot-filter').value;
 
-  return state.order
+  const orderedIds = [
+    ...state.order.filter((id) => state.onboot[id]),
+    ...state.order.filter((id) => !state.onboot[id]),
+  ];
+
+  return orderedIds
     .map((id) => state.resources.find((resource) => resource.id === id))
     .filter(Boolean)
     .filter((resource) => type === 'all' || resource.type === type)
@@ -123,18 +135,37 @@ function filteredResources() {
     });
 }
 
+function plannedOrders() {
+  const automatic = state.order.filter((id) => state.onboot[id]);
+  const initial = state.initialOrder.filter((id) => state.onboot[id]);
+  if (automatic.every((id, index) => id === initial[index])) {
+    return new Map();
+  }
+
+  return new Map(automatic.map((id, index) => [id, index + 1]));
+}
+
+function plannedDelay(resource) {
+  return Object.hasOwn(state.startupDelays, resource.id)
+    ? state.startupDelays[resource.id]
+    : resource.startup.up;
+}
+
 function currentChanges() {
+  const orders = plannedOrders();
   return state.order
-    .map((id, index) => {
+    .map((id) => {
       const resource = state.resources.find((item) => item.id === id);
       if (!resource) return null;
-      const nextOrder = index + 1;
       const currentOrder = resource.startup.order;
+      const nextOrder = orders.get(id) ?? currentOrder;
       const nextOnboot = state.onboot[id];
       const currentOnboot = Boolean(resource.onboot);
       const orderChanged = nextOnboot && currentOrder !== nextOrder;
       const onbootChanged = currentOnboot !== nextOnboot;
-      if (!orderChanged && !onbootChanged) return null;
+      const up = plannedDelay(resource);
+      const upChanged = nextOnboot && resource.startup.up !== up;
+      if (!orderChanged && !onbootChanged && !upChanged) return null;
       return {
         type: resource.type,
         node: resource.node,
@@ -146,8 +177,9 @@ function currentChanges() {
         onboot: nextOnboot,
         orderChanged,
         onbootChanged,
-        up: resource.startup.up,
-        down: resource.startup.down,
+        currentUp: resource.startup.up,
+        up,
+        upChanged,
       };
     })
     .filter(Boolean);
@@ -165,6 +197,7 @@ function resetLocalChanges() {
 
   state.order = [...state.initialOrder];
   state.onboot = { ...state.initialOnboot };
+  state.startupDelays = {};
   renderResources();
   showToast('Modifications locales annulées.');
 }
@@ -182,6 +215,10 @@ function displayOrder(order) {
   return order ?? 'Non défini';
 }
 
+function displayDelay(delay) {
+  return delay === null ? 'Non défini' : `${delay} s`;
+}
+
 function buildApplyPayload(changes) {
   return changes.map((change) => {
     const payload = {
@@ -192,8 +229,10 @@ function buildApplyPayload(changes) {
 
     if (change.orderChanged) {
       payload.order = change.order;
+    }
+
+    if (change.upChanged) {
       payload.up = change.up;
-      payload.down = change.down;
     }
 
     if (change.onbootChanged) {
@@ -206,18 +245,23 @@ function buildApplyPayload(changes) {
 
 function buildApplySummary(changes) {
   const startupChanges = changes.filter((change) => change.orderChanged).length;
+  const delayChanges = changes.filter((change) => change.upChanged).length;
   const onbootChanges = changes.filter((change) => change.onbootChanged).length;
   const lines = [
     'Appliquer les modifications dans Proxmox ?',
     '',
     `${changes.length} ressource(s) modifiée(s)`,
     `${startupChanges} changement(s) d'ordre startup`,
+    `${delayChanges} changement(s) de délai de démarrage`,
     `${onbootChanges} changement(s) de démarrage automatique`,
     '',
     ...changes.slice(0, 8).map((change) => {
       const details = [];
       if (change.orderChanged) {
         details.push(`ordre ${displayOrder(change.from)} -> ${change.order}`);
+      }
+      if (change.upChanged) {
+        details.push(`délai ${displayDelay(change.currentUp)} -> ${displayDelay(change.up)}`);
       }
       if (change.onbootChanged) {
         details.push(`${change.currentOnboot ? 'Auto' : 'Manuel'} -> ${change.onboot ? 'Auto' : 'Manuel'}`);
@@ -258,14 +302,15 @@ function renderNodeFilter() {
 
 function renderResources() {
   const resources = filteredResources();
+  const orders = plannedOrders();
   const list = $('#resource-list');
   list.innerHTML = resources.map((resource) => {
-    const order = state.order.indexOf(resource.id) + 1;
     const onboot = Boolean(state.onboot[resource.id]);
+    const order = onboot ? orders.get(resource.id) ?? resource.startup.order : null;
     return `
-      <article class="resource-row" draggable="true" data-id="${escapeHtml(resource.id)}">
-        <div class="drag-handle" aria-hidden="true">::</div>
-        <div class="order">${order}</div>
+      <article class="resource-row" data-id="${escapeHtml(resource.id)}">
+        ${onboot ? '<div class="drag-handle" draggable="true" aria-hidden="true">::</div>' : '<div aria-hidden="true"></div>'}
+        <div class="order">${escapeHtml(order ?? '-')}</div>
         <div>
           <strong>${escapeHtml(resource.name)}</strong>
           <p>${resource.type.toUpperCase()} ${resource.vmid} · ${escapeHtml(resource.node)}</p>
@@ -276,8 +321,13 @@ function renderResources() {
           <span>${onboot ? 'Auto' : 'Manuel'}</span>
         </label>
         <div class="startup">
-          <span>up ${resource.startup.up ?? '-'}</span>
-          <span>down ${resource.startup.down ?? '-'}</span>
+          ${onboot ? `<label class="startup-delay">
+            <span>Attendre avant le suivant (s)</span>
+            <input type="text" inputmode="numeric" maxlength="10"
+              data-startup-delay-id="${escapeHtml(resource.id)}"
+              aria-label="Attendre avant le suivant (secondes) : ${escapeHtml(resource.name)}"
+              placeholder="-" value="${escapeHtml(plannedDelay(resource) ?? '')}">
+          </label>` : ''}
         </div>
       </article>
     `;
@@ -286,6 +336,7 @@ function renderResources() {
   renderEmptyState(resources.length);
   $('#resource-count').textContent = `${resources.length} ressource${resources.length > 1 ? 's' : ''}`;
   bindOnbootToggles();
+  bindStartupDelays();
   bindDrag();
   renderPreview();
 }
@@ -320,11 +371,12 @@ function renderEmptyState(visibleCount) {
 
 function renderPreview() {
   const changes = currentChanges();
+  const orders = plannedOrders();
   const changedIds = new Set(changes.map((change) => `${change.type}-${change.vmid}`));
   const previewItems = filteredResources()
     .filter((resource) => Boolean(state.onboot[resource.id]))
     .map((resource) => {
-      const order = state.order.indexOf(resource.id) + 1;
+      const order = orders.get(resource.id) ?? resource.startup.order;
       return {
         id: resource.id,
         type: resource.type,
@@ -335,6 +387,8 @@ function renderPreview() {
         order,
         currentOnboot: Boolean(resource.onboot),
         onboot: Boolean(state.onboot[resource.id]),
+        currentUp: resource.startup.up,
+        up: plannedDelay(resource),
         changed: changedIds.has(resource.id),
       };
     });
@@ -348,17 +402,19 @@ function renderPreview() {
             <strong>${escapeHtml(item.name)}</strong>
             <span>${item.type.toUpperCase()} ${item.vmid} · ${escapeHtml(item.node)}</span>
           </div>
-          <div class="preview-flow" aria-label="Ordre actuel et nouvel ordre">
+          <div class="preview-flow" aria-label="Ordre et délai avant et après">
             <div class="preview-order current">
               <small>Actuel</small>
               <strong>${escapeHtml(displayOrder(item.from))}</strong>
               <span>${item.currentOnboot ? 'Auto' : 'Manuel'}</span>
+              <span>Délai : ${escapeHtml(displayDelay(item.currentUp))}</span>
             </div>
             <span class="preview-arrow">→</span>
             <div class="preview-order next">
               <small>Après</small>
-              <strong>${escapeHtml(item.order)}</strong>
+              <strong>${escapeHtml(displayOrder(item.order))}</strong>
               <span>${item.onboot ? 'Auto' : 'Manuel'}</span>
+              <span>Délai : ${escapeHtml(displayDelay(item.up))}</span>
             </div>
           </div>
           ${item.changed ? '<span class="preview-badge">Modifié</span>' : ''}
@@ -377,9 +433,41 @@ function bindOnbootToggles() {
   });
 }
 
+function bindStartupDelays() {
+  $$('[data-startup-delay-id]').forEach((input) => {
+    const id = input.dataset.startupDelayId;
+    const resource = state.resources.find((item) => item.id === id);
+    input.addEventListener('input', () => {
+      const value = input.value.trim();
+      const delay = value === '' ? null : Number(value);
+      if (delay !== null && (!/^\d+$/.test(value) || delay > 2147483647)) {
+        input.setCustomValidity('Saisissez un délai entier entre 0 et 2 147 483 647 secondes.');
+        input.reportValidity();
+        return;
+      }
+
+      input.setCustomValidity('');
+      state.startupDelays[id] = delay;
+      renderPreview();
+    });
+
+    input.addEventListener('blur', () => {
+      input.value = plannedDelay(resource) ?? '';
+      input.setCustomValidity('');
+    });
+  });
+}
+
 function bindDrag() {
   $$('.resource-row').forEach((row) => {
-    row.addEventListener('dragstart', () => {
+    const targetId = row.dataset.id;
+    if (!state.onboot[targetId]) return;
+
+    row.addEventListener('dragstart', (event) => {
+      if (state.readOnly || state.busy !== null) {
+        event.preventDefault();
+        return;
+      }
       state.draggedId = row.dataset.id;
       row.classList.add('dragging');
     });
@@ -390,9 +478,12 @@ function bindDrag() {
     });
 
     row.addEventListener('dragover', (event) => {
+      if (state.draggedId) event.preventDefault();
+    });
+
+    row.addEventListener('drop', (event) => {
       event.preventDefault();
-      const targetId = row.dataset.id;
-      if (!state.draggedId || state.draggedId === targetId) return;
+      if (state.busy !== null || !state.draggedId || state.draggedId === targetId) return;
 
       const from = state.order.indexOf(state.draggedId);
       const to = state.order.indexOf(targetId);
@@ -400,6 +491,7 @@ function bindDrag() {
 
       state.order.splice(from, 1);
       state.order.splice(to, 0, state.draggedId);
+      state.draggedId = null;
       renderResources();
     });
   });
@@ -412,6 +504,7 @@ async function loadResources() {
   state.onboot = Object.fromEntries(data.resources.map((resource) => [resource.id, Boolean(resource.onboot)]));
   state.initialOrder = [...state.order];
   state.initialOnboot = { ...state.onboot };
+  state.startupDelays = {};
   renderNodeFilter();
   renderResources();
 }
@@ -470,6 +563,7 @@ $('#logout-btn').addEventListener('click', async () => {
     state.onboot = {};
     state.initialOrder = [];
     state.initialOnboot = {};
+    state.startupDelays = {};
     setConnected({ connected: false });
   } catch (error) {
     showToast(error.message, 'error');

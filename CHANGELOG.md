@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.5 - 2026-12-28
+
+### Ajoute
+
+- Édition et prévisualisation du délai avant le démarrage de la ressource suivante, pour les VM QEMU et conteneurs LXC.
+- Réinitialisation du délai à la valeur par défaut en vidant le champ.
+
+### Corrige
+
+- Préservation de l'ordre et du délai d'arrêt quand seul le délai de démarrage est modifié.
+- Recalcul de l'ordre uniquement après une réorganisation.
+- Affichage des ressources en démarrage manuel en bas de la liste, hors numérotation et hors réorganisation.
+
 ## 0.1.4 - 2026-08-21
 
 Release de stabilisation UX et documentation Proxmox.

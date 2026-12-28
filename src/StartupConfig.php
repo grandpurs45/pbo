@@ -21,12 +21,12 @@ final class StartupConfig
         }
 
         foreach (explode(',', $startup) as $part) {
-            [$key, $value] = array_pad(explode('=', trim($part), 2), 2, null);
-            if ($value === null || !array_key_exists($key, $result)) {
-                continue;
+            $part = trim($part);
+            if (ctype_digit($part)) {
+                $result['order'] = (int) $part;
+            } elseif (preg_match('/^(order|up|down)=(\d+)$/D', $part, $matches)) {
+                $result[$matches[1]] = (int) $matches[2];
             }
-
-            $result[$key] = is_numeric($value) ? (int) $value : null;
         }
 
         return $result;

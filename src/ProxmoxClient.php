@@ -166,13 +166,28 @@ final class ProxmoxClient
                 }
 
                 $payload = [];
+                $path = sprintf('/nodes/%s/%s/%d/config', rawurlencode($node), $type, $vmid);
 
-                if (array_key_exists('order', $change)) {
-                    $payload['startup'] = StartupConfig::build(
-                        (int) $change['order'],
-                        array_key_exists('up', $change) && $change['up'] !== null ? (int) $change['up'] : null,
-                        array_key_exists('down', $change) && $change['down'] !== null ? (int) $change['down'] : null,
-                    );
+                $startupChanges = array_intersect_key($change, array_flip(['order', 'up', 'down']));
+                if ($startupChanges !== []) {
+                    if (array_key_exists('up', $startupChanges) && $startupChanges['up'] !== null
+                        && (!is_int($startupChanges['up']) || $startupChanges['up'] < 0 || $startupChanges['up'] > 2147483647)) {
+                        throw new InvalidArgumentException('Délai de démarrage invalide.');
+                    }
+
+                    $config = $this->request('GET', $path)['data'] ?? null;
+                    if (!is_array($config) || empty($config['digest'])) {
+                        throw new RuntimeException('Configuration Proxmox incomplète.');
+                    }
+
+                    $startup = array_replace(StartupConfig::parse($config['startup'] ?? null), $startupChanges);
+                    $value = StartupConfig::build($startup['order'], $startup['up'], $startup['down']);
+                    $payload['digest'] = $config['digest'];
+                    if ($value === '') {
+                        $payload['delete'] = 'startup';
+                    } else {
+                        $payload['startup'] = $value;
+                    }
                 }
 
                 if (array_key_exists('onboot', $change)) {
@@ -183,7 +198,7 @@ final class ProxmoxClient
                     throw new InvalidArgumentException('Aucun champ modifié à appliquer.');
                 }
 
-                $this->request('PUT', sprintf('/nodes/%s/%s/%d/config', rawurlencode($node), $type, $vmid), $payload);
+                $this->request('PUT', $path, $payload);
 
                 $result['status'] = 'success';
                 $result['payload'] = $payload;

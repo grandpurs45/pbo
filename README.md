@@ -1,6 +1,6 @@
 # PBO - Proxmox Boot Orchestrator
 
-Version actuelle : `0.1.4`
+Version actuelle : `0.1.5`
 
 PBO est une interface web légère pour visualiser et modifier l'ordre de démarrage des VM QEMU et conteneurs LXC d'un cluster Proxmox VE.
 
@@ -30,6 +30,8 @@ Cette première base couvre le MVP V1 : connexion à Proxmox, découverte automa
 - Mise à jour de `startup` via l'API Proxmox.
 - Lecture et mise à jour de `onboot` pour gérer le démarrage automatique.
 - Drag & drop pour recalculer `startup.order`.
+- Ressources en démarrage manuel affichées en bas, hors de la séquence automatique.
+- Réglage du délai avant la ressource suivante pour les VM et conteneurs en démarrage automatique.
 - Prévisualisation de l'état actuel et de l'état après modification.
 - Confirmation avant application des changements.
 - Résultat détaillé par ressource après application.
@@ -78,9 +80,11 @@ Le mode lecture seule permet de tester la découverte et la visualisation sans a
 
 PBO demande une confirmation avant toute écriture dans Proxmox.
 
+Sur une ressource en démarrage automatique, renseigner **Attendre avant le suivant (s)** pour ajouter un délai après son lancement. Vider le champ pour revenir au comportement par défaut. La prévisualisation affiche les valeurs avant et après. Le délai s'applique à la séquence de démarrage du même nœud.
+
 L'application envoie uniquement les champs réellement modifiés :
 
-- `startup` quand l'ordre de démarrage change ;
+- `startup` quand l'ordre ou le délai de démarrage change ;
 - `onboot` quand le démarrage automatique change.
 
 Après application, PBO affiche un résultat par ressource. Un échec sur une VM ou un conteneur n'empêche pas les autres modifications d'être tentées.

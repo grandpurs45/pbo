@@ -2,7 +2,7 @@
 
 ## V1 - MVP
 
-Statut : MVP en stabilisation. Version actuelle : `0.1.4`.
+Statut : MVP en stabilisation. Version actuelle : `0.1.5`.
 
 Objectif : fournir une interface stable et légère pour gérer l'ordre de démarrage natif Proxmox.
 
@@ -21,6 +21,7 @@ Objectif : fournir une interface stable et légère pour gérer l'ordre de déma
 - Découverte automatique des ressources.
 - Vue globale de l'ordre de démarrage.
 - Modification des paramètres `startup`.
+- Édition et prévisualisation du délai de démarrage (`startup.up`) pour les VM et conteneurs.
 - Modification du paramètre `onboot`.
 - Réorganisation par drag & drop.
 - Prévisualisation de l'état actuel et de l'état après modification.
